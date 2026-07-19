@@ -1,0 +1,99 @@
+
+local TweenService = game:GetService("TweenService")
+
+local TilesFolder = workspace:WaitForChild("LavaTiles")
+
+local DAMAGE = 20
+local WARNING_TIME = 2
+local LAVA_TIME = 5
+local COOLDOWN = 3
+
+local WarningColor = Color3.fromRGB(255, 255, 0)
+local LavaColor = Color3.fromRGB(255, 70, 0)
+local NormalColor = Color3.fromRGB(163, 162, 165)
+
+local ActiveTiles = {}
+
+local function DamagePlayer(hit)
+	local character = hit.Parent
+	if not character then return end
+
+	local humanoid = character:FindFirstChildWhichIsA("Humanoid")
+	if humanoid then
+		humanoid:TakeDamage(DAMAGE)
+	end
+end
+
+local function ActivateTile(tile)
+	if ActiveTiles[tile] then
+		return
+	end
+
+	ActiveTiles[tile] = true
+
+	local originalPosition = tile.Position
+	local originalColor = tile.Color
+
+	-- Warning
+	tile.Color = WarningColor
+	task.wait(WARNING_TIME)
+
+	-- Sink
+	local sinkTween = TweenService:Create(
+		tile,
+		TweenInfo.new(0.5),
+		{Position = originalPosition - Vector3.new(0,4,0)}
+	)
+
+	sinkTween:Play()
+	sinkTween.Completed:Wait()
+
+	tile.Color = LavaColor
+	tile.Material = Enum.Material.Neon
+	tile.CanCollide = false
+
+	local connection
+	connection = tile.Touched:Connect(DamagePlayer)
+
+	task.wait(LAVA_TIME)
+
+	if connection then
+		connection:Disconnect()
+	end
+
+	-- Rise
+	local riseTween = TweenService:Create(
+		tile,
+		TweenInfo.new(0.5),
+		{Position = originalPosition}
+	)
+
+	riseTween:Play()
+	riseTween.Completed:Wait()
+
+	tile.Color = originalColor
+	tile.Material = Enum.Material.Concrete
+	tile.CanCollide = true
+
+	task.wait(COOLDOWN)
+
+	ActiveTiles[tile] = nil
+end
+
+while true do
+	local tiles = TilesFolder:GetChildren()
+
+	if #tiles > 0 then
+		local amount = math.random(1, math.clamp(math.floor(#tiles / 3), 1, #tiles))
+
+		for i = 1, amount do
+			local tile = tiles[math.random(1, #tiles)]
+
+			if not ActiveTiles[tile] then
+				task.spawn(ActivateTile, tile)
+			end
+		end
+	end
+
+	task.wait(3)
+end
